@@ -60,6 +60,12 @@ class QQMUSIC
 	public static function Main($mid, $level)
 	{
 		$musicInfo = self::GetSongInfo($mid);
+		if (empty($musicInfo)) {
+			return [
+				'code' => 401,
+				'msg' => '解析失败，该歌曲无该音质'
+			];
+		}
 		$musicLevelAndSize = self::GetSongRealLevelAndSize($musicInfo, $level);
 		$musicfilesize = $musicLevelAndSize[1];
 
@@ -73,27 +79,30 @@ class QQMUSIC
 		
 		$level = $musicLevelAndSize[0];
 		
+		$interval = max(1, (int)($musicInfo['interval'] ?? 0));
 		$musicSize = round($musicfilesize / 1024 / 1024, 2) . "MB";
-		$musicinterval = (int)($musicInfo['interval'] / 60) . "分" . $musicInfo['interval'] % 60 . "秒";
+		$musicinterval = (int)($interval / 60) . "分" . $interval % 60 . "秒";
 		$tmp = 1002;
-		$musickbps = intval($musicfilesize / $tmp * 8 / $musicInfo['interval']) . "kbps";
+		$musickbps = intval($musicfilesize / $tmp * 8 / $interval) . "kbps";
 		$musicQuality = self::GetSongQuality($level);
 		
 		$music = self::GetSongUrl($mid, self::GetSongFilename($musicInfo, $level));
-		$musicUrl = $music['url'];
-		$musicEkey = $music['ekey'];
+		$musicUrl = $music['url'] ?? null;
+		$musicEkey = $music['ekey'] ?? null;
 		
 		if (!empty($musicInfo['file'])) {
+		    $coverMid = ($musicInfo['album']['mid'] ?? '') ?: (($musicInfo['vs'][1] ?? '') ?: ($musicInfo['singer'][0]['mid'] ?? ''));
+		    $coverType = !empty($musicInfo['mid']) ? '02' : (!empty($musicInfo['vs'][1]) ? '62' : '01');
 		    $data = [
-				'songname' => $musicInfo['name'],
-				'singer' => $musicInfo['singer'][0]['name'],
-				'album' => $musicInfo['album']['name'],
-				'name' => $musicInfo['singer'][0]['name'] . ' - ' . $musicInfo['name'],
+				'songname' => $musicInfo['name'] ?? '',
+				'singer' => $musicInfo['singer'][0]['name'] ?? '',
+				'album' => $musicInfo['album']['name'] ?? '',
+				'name' => ($musicInfo['singer'][0]['name'] ?? '') . ' - ' . ($musicInfo['name'] ?? ''),
 				'quality' => $musicQuality,
 				'interval' => $musicinterval,
 				'size' => $musicSize,
 				'kbps' => $musickbps,
-				'cover' => 'https://y.qq.com/music/photo_new/T0' . ($musicInfo['mid'] ? '02' : ($musicInfo["vs"][1] ? '62' : '01')) . 'R800x800M000' . ($musicInfo["album"]["mid"] ?: ($musicInfo["vs"][1]?:$musicInfo["singer"][0]["mid"])) . '.jpg',
+				'cover' => 'https://y.qq.com/music/photo_new/T0' . $coverType . 'R800x800M000' . $coverMid . '.jpg',
 				'url' => $musicUrl ?: null,
 				'ekey' => $musicEkey ?: null
 			];
@@ -118,15 +127,15 @@ class QQMUSIC
 		$qqmusic_api = 'http://u.y.qq.com/cgi-bin/musicu.fcg';
 		$songInfo_data = '{"comm": {"ct": 6,"cv": 200000000,"uin": 0,"guid": 0},"music": {"method": "GetTrackInfo","module": "track_info.UniformRuleCtrlServer","param": {"mids": ["' . $mid . '"],"types": [1]}}}';
 		$MusicInfoData = json_decode(self::MloocCurlPost($songInfo_data, $qqmusic_api, 'https://y.qq.com/'), true);
-		return $MusicInfoData['music']['data']['tracks'][0];
+		return $MusicInfoData['music']['data']['tracks'][0] ?? null;
 	}
 
 	//根据音质计算出filename
 	private static function GetSongFilename($MusicInfo, $level = "standard")
 	{
-		$vs = $MusicInfo['vs'];
-		$type = $MusicInfo['type'];
-		$media_mid = $MusicInfo['file']['media_mid'];
+		$vs = $MusicInfo['vs'] ?? [];
+		$type = $MusicInfo['type'] ?? '';
+		$media_mid = $MusicInfo['file']['media_mid'] ?? '';
 		$file = "";
 		switch ($level) {
 			case "low":
@@ -162,11 +171,11 @@ class QQMUSIC
 		}
 		switch ($level) {
 			case "jymaster":
-				$file .= $vs[3];
+				$file .= $vs[3] ?? '';
 				break;
 			case "zpyz":
 			case "zpqj":
-				$file .= $vs[4];
+				$file .= $vs[4] ?? '';
 				break;
 			default:
 				$file .= $media_mid;
@@ -216,28 +225,28 @@ class QQMUSIC
 	//获取音乐大小
 	private static function GetSongSize($musicInfo, $level = "standard")
 	{
-		$data = $musicInfo['file'];
+		$data = $musicInfo['file'] ?? [];
 		$newSize = $data["size_new"] ?? [];
 		$songSize = 0;
 		
 		switch ($level) {
 			case "low":
-				$songSize = $data['size_96ogg'];
+				$songSize = $data['size_96ogg'] ?? 0;
 				break;
 			case "standard":
-				$songSize = $data['size_128mp3'];
+				$songSize = $data['size_128mp3'] ?? 0;
 				break;
 			case "exhigh":
-				$songSize = $data['size_320mp3'];
+				$songSize = $data['size_320mp3'] ?? 0;
 				break;
 			case "dolby":
-				$songSize = $data['size_dolby'];
+				$songSize = $data['size_dolby'] ?? 0;
 				break;
 			case "lossless":
-				$songSize = $data['size_flac'];
+				$songSize = $data['size_flac'] ?? 0;
 				break;
 			case "hires":
-				$songSize = $data['size_hires'];
+				$songSize = $data['size_hires'] ?? 0;
 				break;
 			case "zpyz":
 				$songSize = !isset($newSize[1]) ? 0 : $newSize[1];
@@ -296,17 +305,18 @@ class QQMUSIC
 	private static function GetSongUrl($mid, $filename)
 	{
 	    $pmidCacheFile = dirname(__FILE__) . '/_pmid.json';
-        $pmidJson = json_decode(file_get_contents($pmidCacheFile), true);
-	    $pmid = $pmidJson["mid"];
+        $pmidJson = is_file($pmidCacheFile) ? json_decode(file_get_contents($pmidCacheFile), true) : null;
+	    $pmid = $pmidJson["mid"] ?? '';
 	    
 		$post_data = '{"comm": {"ct": 6,"cv": 200000000,"uin": 0,"guid": ""},"music": {"method": "CgiGetHotVkey","module": "music.vkey.GetEVkey","param": {"filename": ["' . $filename . '"],"songmid": ["' . $pmid . '"]}},"ekey":{"method":"GetEkey","module": "music.vkey.GetEVkey","param":{"finfo":[{"filename":"' . $filename . '","mid":"' . $mid . '"}]}}}';
 		$MusicData = json_decode(self::MloocCurlPost($post_data, "http://u.y.qq.com/cgi-bin/musicu.fcg", 'https://y.qq.com/'), true);
 		
 		//开始拼接音乐地址
-		$purl = $MusicData['music']['data']['urls'][0]['purl'];
+		$urls = $MusicData['music']['data']['urls'] ?? [];
+		$purl = $urls[0]['purl'] ?? '';
 		if (!empty($purl)) $purl = UrlCDN . $purl . '&redirect=1';
-		$songmid = $MusicData['music']['data']['urls'][0]['songmid'];
-		$ekey = $MusicData['ekey']['data']['ekeyinfo'][0]['ekey'];
+		$ekeyInfo = $MusicData['ekey']['data']['ekeyinfo'] ?? [];
+		$ekey = $ekeyInfo[0]['ekey'] ?? '';
 		
 		return [
 		    "url" => $purl,
