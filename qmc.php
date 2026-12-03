@@ -3,7 +3,12 @@
 * QQ音乐 NEW-HOT
 * By: JW.
 * 参数说明: id=QQ音乐id(例如：003aAYrm3GE0Ac)
-            level(音质标识) : standard 标准 Mgg, exhigh 超高 Mgg, lossless 无损 Mflac, hires 高解析无损 Mflac, zpyz 臻品音质 Mflac, zpqj 臻品全景声 Mflac, dolby 杜比全景声 Mmp4, jymaster 臻品母带 Mflac
+            level(音质标识) v2.6.8 共 26 档（ogg96 起，代号第3位已加密为 M）:
+            low ogg96(Mgg) / standard ogg192(Mgg) / exhigh ogg320(Mgg) / ogg640 ogg640(Mgg)
+            lossless flac(Mflac) / hires 高解析(Mflac) / nac 全景声(Mnac)
+            dolby~dolby9 杜比1-9(Mmp4) / ra1~ra4 360RA1-4(Mmp4)
+            zpyz 臻品全景声1.0(Mflac) / zpqj 臻品全景声2.0(Mflac) / zpqj3 臻品全景声3.0(Mgg)
+            vinyl 黑胶(Mflac) / jymaster 母带(Mflac) / dts dts:x(Mmp4)
 */
 //error_reporting(0);
 header('Access-Control-Allow-Origin:*');
@@ -87,22 +92,20 @@ class QQMUSIC
 		$musicQuality = self::GetSongQuality($level);
 		
 		$music = self::GetSongUrl($mid, self::GetSongFilename($musicInfo, $level));
-		$musicUrl = $music['url'] ?? null;
-		$musicEkey = $music['ekey'] ?? null;
+		$musicUrl = $music['url'];
+		$musicEkey = $music['ekey'];
 		
 		if (!empty($musicInfo['file'])) {
-		    $coverMid = ($musicInfo['album']['mid'] ?? '') ?: (($musicInfo['vs'][1] ?? '') ?: ($musicInfo['singer'][0]['mid'] ?? ''));
-		    $coverType = !empty($musicInfo['mid']) ? '02' : (!empty($musicInfo['vs'][1]) ? '62' : '01');
 		    $data = [
-				'songname' => $musicInfo['name'] ?? '',
-				'singer' => $musicInfo['singer'][0]['name'] ?? '',
-				'album' => $musicInfo['album']['name'] ?? '',
-				'name' => ($musicInfo['singer'][0]['name'] ?? '') . ' - ' . ($musicInfo['name'] ?? ''),
+				'songname' => $musicInfo['name'],
+				'singer' => $musicInfo['singer'][0]['name'],
+				'album' => $musicInfo['album']['name'],
+				'name' => $musicInfo['singer'][0]['name'] . ' - ' . $musicInfo['name'],
 				'quality' => $musicQuality,
 				'interval' => $musicinterval,
 				'size' => $musicSize,
 				'kbps' => $musickbps,
-				'cover' => 'https://y.qq.com/music/photo_new/T0' . $coverType . 'R800x800M000' . $coverMid . '.jpg',
+				'cover' => 'https://y.qq.com/music/photo_new/T0' . ($musicInfo['mid'] ? '02' : ($musicInfo["vs"][1] ? '62' : '01')) . 'R800x800M000' . ($musicInfo["album"]["mid"] ?: ($musicInfo["vs"][1]?:$musicInfo["singer"][0]["mid"])) . '.jpg',
 				'url' => $musicUrl ?: null,
 				'ekey' => $musicEkey ?: null
 			];
@@ -137,36 +140,36 @@ class QQMUSIC
 		$type = $MusicInfo['type'] ?? '';
 		$media_mid = $MusicInfo['file']['media_mid'] ?? '';
 		$file = "";
+		// 文件前缀第 3 位加密为 M：O400→O4M0 / F000→F0M0 / RS01→RSM1 / TL01→TLM1 /
+		// D001→D0M1 / RA01→RAM1 / Q000→Q0M0 / V000→V0M0 / AI00→AIM0 / DT03→DTM3
 		switch ($level) {
-			case "low":
-				$file .= "O4M0";
-				break;
-			case "standard":
-				$file .= "O6M0";
-				break;
-			case "exhigh":
-				$file .= "O8M0";
-				break;
-			case "dolby":
-				$file .= "D0M1";
-				break;
-			case "lossless":
-				$file .= "F0M0";
-				break;
-			case "hires":
-				$file .= "RSM1";
-				break;
-			case "zpyz":
-				$file .= "Q0M0";
-				break;
-			case "zpqj":
-				$file .= "Q0M1";
-				break;
-			case "jymaster":
-				$file .= "AIM0";
-				break;
-			default:
-				$file .= "O6M0";
+			case "low":       $file .= "O4M0"; break; // ogg 96
+			case "standard":  $file .= "O6M0"; break; // ogg 192
+			case "exhigh":    $file .= "O8M0"; break; // ogg 320
+			case "ogg640":    $file .= "O8M1"; break; // ogg 640
+			case "lossless":  $file .= "F0M0"; break; // flac
+			case "hires":     $file .= "RSM1"; break; // hires
+			case "nac":       $file .= "TLM1"; break; // nac
+			case "dolby":     $file .= "D0M1"; break; // dolby-1
+			case "dolby2":    $file .= "D0M2"; break;
+			case "dolby3":    $file .= "D0M3"; break;
+			case "dolby4":    $file .= "D0M4"; break;
+			case "dolby5":    $file .= "D0M5"; break;
+			case "dolby6":    $file .= "D0M6"; break;
+			case "dolby7":    $file .= "D0M7"; break;
+			case "dolby8":    $file .= "D0M8"; break;
+			case "dolby9":    $file .= "D0M9"; break;
+			case "ra1":       $file .= "RAM1"; break; // 360RA-1
+			case "ra2":       $file .= "RAM2"; break;
+			case "ra3":       $file .= "RAM3"; break;
+			case "ra4":       $file .= "RAM4"; break;
+			case "zpyz":      $file .= "Q0M0"; break; // 臻品全景声 1.0
+			case "zpqj":      $file .= "Q0M1"; break; // 臻品全景声 2.0
+			case "zpqj3":     $file .= "Q0M3"; break; // 臻品全景声 3.0
+			case "vinyl":     $file .= "V0M0"; break; // 黑胶
+			case "jymaster":  $file .= "AIM0"; break; // 母带
+			case "dts":       $file .= "DTM3"; break; // dts:x
+			default:          $file .= "O6M0";
 				break;
 		}
 		switch ($level) {
@@ -175,25 +178,46 @@ class QQMUSIC
 				break;
 			case "zpyz":
 			case "zpqj":
+			case "zpqj3":
 				$file .= $vs[4] ?? '';
 				break;
 			default:
 				$file .= $media_mid;
 				break;
 		}
+		// 后缀加密：ogg→mgg / flac→mflac / mp4→mmp4 / nac→mnac
 		switch ($level) {
 			case "low":
 			case "standard":
 			case "exhigh":
+			case "ogg640":
+			case "zpqj3": // Q003 原始封装为 ogg
 				$file .= ".mgg";
 				break;
 			case "dolby":
+			case "dolby2":
+			case "dolby3":
+			case "dolby4":
+			case "dolby5":
+			case "dolby6":
+			case "dolby7":
+			case "dolby8":
+			case "dolby9":
+			case "ra1":
+			case "ra2":
+			case "ra3":
+			case "ra4":
+			case "dts":
 				$file .= ".mmp4";
+				break;
+			case "nac":
+				$file .= ".mnac";
 				break;
 			case "lossless":
 			case "hires":
 			case "zpyz":
 			case "zpqj":
+			case "vinyl":
 			case "jymaster":
 				$file .= ".mflac";
 				break;
@@ -206,13 +230,30 @@ class QQMUSIC
 	
 	private static function GetSongRealLevelAndSize($musicInfo, $level = "standard") {
 	    $lowerLevels = [
-	        "jymaster" => "zpqj",
+	        "dts" => "jymaster",
+	        "jymaster" => "vinyl",
+	        "vinyl" => "zpqj3",
+	        "zpqj3" => "zpqj",
 	        "zpqj" => "zpyz",
-	        "dolby" => "zpyz",
 	        "zpyz" => "hires",
+	        "ra4" => "ra3",
+	        "ra3" => "ra2",
+	        "ra2" => "ra1",
+	        "ra1" => "zpyz",
+	        "dolby9" => "dolby8",
+	        "dolby8" => "dolby7",
+	        "dolby7" => "dolby6",
+	        "dolby6" => "dolby5",
+	        "dolby5" => "dolby4",
+	        "dolby4" => "dolby3",
+	        "dolby3" => "dolby2",
+	        "dolby2" => "dolby",
+	        "dolby" => "zpyz",
 	        "hires" => "lossless",
+	        "nac" => "hires",
 	        "lossless" => "exhigh",
-	        "exhigh" => "standard",
+	        "exhigh" => "ogg640",
+	        "ogg640" => "standard",
 	        "standard" => "low"
 	    ];
 	    $currentSize = self::GetSongSize($musicInfo, $level);
@@ -229,6 +270,12 @@ class QQMUSIC
 		$newSize = $data["size_new"] ?? [];
 		$songSize = 0;
 		
+		// 360RA 大小是数组，取首个非零；其余新档位按对应 size 字段 / size_new 槽位
+		$ra = isset($data['size_360ra']) && is_array($data['size_360ra'])
+			? $data['size_360ra'] : [];
+		$raSize = 0;
+		foreach ($ra as $v) { if ($v > 0) { $raSize = $v; break; } }
+
 		switch ($level) {
 			case "low":
 				$songSize = $data['size_96ogg'] ?? 0;
@@ -239,20 +286,49 @@ class QQMUSIC
 			case "exhigh":
 				$songSize = $data['size_320mp3'] ?? 0;
 				break;
-			case "dolby":
-				$songSize = $data['size_dolby'] ?? 0;
+			case "ogg640": // 无独立字段，复用 320 档大小占位（仅用于降级判定）
+				$songSize = $data['size_320mp3'] ?? 0;
 				break;
 			case "lossless":
 				$songSize = $data['size_flac'] ?? 0;
 				break;
 			case "hires":
+			case "nac":
 				$songSize = $data['size_hires'] ?? 0;
+				break;
+			case "dolby":
+			case "dolby2":
+			case "dolby3":
+			case "dolby4":
+			case "dolby5":
+			case "dolby6":
+			case "dolby7":
+			case "dolby8":
+			case "dolby9":
+				$songSize = $data['size_dolby'] ?? 0;
+				break;
+			case "ra1":
+			case "ra2":
+			case "ra3":
+			case "ra4":
+				// 上游 size_360ra 常为空数组，但该档实际可取流（如《雨爱》）。
+				// 用 size_new 最大值作占位，避免被 size==0 的降级逻辑误伤。
+				$songSize = $raSize > 0 ? $raSize : (!empty($newSize) ? max($newSize) : 0);
+				break;
+			case "dts":
+				$songSize = $data['size_dts'] ?? 0;
 				break;
 			case "zpyz":
 				$songSize = !isset($newSize[1]) ? 0 : $newSize[1];
 				break;
 			case "zpqj":
 				$songSize = !isset($newSize[2]) ? 0 : $newSize[2];
+				break;
+			case "zpqj3":
+				$songSize = !isset($newSize[3]) ? 0 : $newSize[3];
+				break;
+			case "vinyl":
+				$songSize = !isset($newSize[0]) ? 0 : $newSize[0];
 				break;
 			case "jymaster":
 				$songSize = !isset($newSize[0]) ? 0 : $newSize[0];
@@ -268,34 +344,61 @@ class QQMUSIC
 	    $qualityName = "";
 		switch ($level) {
 			case "low":
-				$qualityName = "低音质";
+				$qualityName = "ogg 96";
 				break;
 			case "standard":
-				$qualityName = "标准音质";
+				$qualityName = "ogg 192";
 				break;
 			case "exhigh":
-				$qualityName = "超高音质";
+				$qualityName = "ogg 320";
 				break;
-			case "dolby":
-				$qualityName = "杜比全景声";
+			case "ogg640":
+				$qualityName = "ogg 640";
 				break;
 			case "lossless":
-				$qualityName = "无损音质";
+				$qualityName = "flac";
 				break;
 			case "hires":
-				$qualityName = "高解析无损";
+				$qualityName = "hires";
 				break;
+			case "nac":
+				$qualityName = "nac";
+				break;
+			case "dolby":
+				$qualityName = "dolby-1";
+				break;
+			case "dolby2": $qualityName = "dolby-2"; break;
+			case "dolby3": $qualityName = "dolby-3"; break;
+			case "dolby4": $qualityName = "dolby-4"; break;
+			case "dolby5": $qualityName = "dolby-5"; break;
+			case "dolby6": $qualityName = "dolby-6"; break;
+			case "dolby7": $qualityName = "dolby-7"; break;
+			case "dolby8": $qualityName = "dolby-8"; break;
+			case "dolby9": $qualityName = "dolby-9"; break;
+			case "ra1":    $qualityName = "360RA-1"; break;
+			case "ra2":    $qualityName = "360RA-2"; break;
+			case "ra3":    $qualityName = "360RA-3"; break;
+			case "ra4":    $qualityName = "360RA-4"; break;
 			case "zpyz":
-				$qualityName = "臻品音质 2.0";
+				$qualityName = "臻品全景声 1.0";
 				break;
 			case "zpqj":
-				$qualityName = "臻品全景声 ,3.0";
+				$qualityName = "臻品全景声 2.0";
+				break;
+			case "zpqj3":
+				$qualityName = "臻品全景声 3.0";
+				break;
+			case "vinyl":
+				$qualityName = "黑胶";
 				break;
 			case "jymaster":
-				$qualityName = "臻品母带 4.0";
+				$qualityName = "母带";
+				break;
+			case "dts":
+				$qualityName = "dts:x";
 				break;
 			default:
-				$qualityName = "标准音质";
+				$qualityName = "ogg 192";
 				break;
 		}
 		return $qualityName;
