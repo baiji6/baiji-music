@@ -412,6 +412,10 @@ class QQMUSIC
 	    $pmid = $pmidJson["mid"] ?? '';
 	    
 		$post_data = '{"comm": {"ct": 6,"cv": 200000000,"uin": 0,"guid": ""},"music": {"method": "CgiGetHotVkey","module": "music.vkey.GetEVkey","param": {"filename": ["' . $filename . '"],"songmid": ["' . $pmid . '"]}},"ekey":{"method":"GetEkey","module": "music.vkey.GetEVkey","param":{"finfo":[{"filename":"' . $filename . '","mid":"' . $mid . '"}]}}}';
+
+		// 调试：把原始请求体写入文件
+		file_put_contents(dirname(__FILE__) . '/_post_data_debug.txt', $post_data . PHP_EOL, FILE_APPEND);
+
 		$MusicData = json_decode(self::MloocCurlPost($post_data, "http://u.y.qq.com/cgi-bin/musicu.fcg", 'https://y.qq.com/'), true);
 		
 		//开始拼接音乐地址
